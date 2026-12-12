@@ -5,6 +5,8 @@ from urllib.parse import urljoin, urlparse
 from zoneinfo import ZoneInfo
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from hashlib import pbkdf2_hmac
 
@@ -27,6 +29,7 @@ def link(base, href):
 class Client:
     def __init__(self):
         self.s=requests.Session()
+        self.s.mount('https://', HTTPAdapter(max_retries=Retry(total=3, backoff_factor=2, status_forcelist=[429,500,502,503,504], allowed_methods=['GET'], respect_retry_after_header=True)))
         self.s.headers['User-Agent']='Hazawa-family-timetable/0.1'
         self.last=0
     def get(self,u):
