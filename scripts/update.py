@@ -81,10 +81,10 @@ def calendars(soup,base):
                 seen.add(day);coverage.add(d)
                 a=c.find('a',href=True)
                 if a and TRAIN.search(urlparse(urljoin(base,a['href'])).path): alternates.add(link(base,a['href']))
-                elif bold(c): dates.add(d)
+                elif 'ok' in c.get('class',[]) or bold(c): dates.add(d)
                 elif a: raise ValueError('unrecognized alternate calendar link')
         if not seen: raise ValueError('calendar without dates')
-    if not found or not dates: raise ValueError('no bold operating days found; verify calendar markup')
+    if not found or (not dates and not alternates): raise ValueError('no confirmed operating days found; verify calendar markup')
     return dates,coverage,alternates
 
 def parse_train(soup,base,direction):
