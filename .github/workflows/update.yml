@@ -1,0 +1,46 @@
+name: 時刻表更新と公開
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '時刻表を強制再取得（通常不要）'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 20 * * 0,3'
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: hazawa-pages
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests
+      - run: python scripts/update.py
+        env:
+          TIMETABLE_PASSWORD: ${{ secrets.TIMETABLE_PASSWORD }}
+          FORCE_REFRESH: ${{ inputs.force && '1' || '0' }}
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add site/schedule.enc.json site/status.json
+          if ! git diff --cached --quiet; then git commit -m 'Update encrypted timetable'; git push; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
