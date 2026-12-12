@@ -1,5 +1,8 @@
 name: 時刻表更新と公開
 on:
+  push:
+    branches: [main]
+    paths: ['scripts/**', 'tests/**', '.github/workflows/update.yml', 'site/index.html']
   workflow_dispatch:
     inputs:
       force:
