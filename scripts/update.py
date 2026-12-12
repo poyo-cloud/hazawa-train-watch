@@ -118,11 +118,26 @@ def run():
         queue.update((u,'down' if d=='1' else 'up') for u in links)
     visited=set(); records=[]; common=None
     while queue:
-        u,d=queue.pop()
+        u,d=min(queue); queue.remove((u,d))
         if (u,d) in visited: continue
         visited.add((u,d))
-        try: rec,coverage,alt=parse_train(client.get(u),u,d)
-        except Exception as exc: raise RuntimeError(f'Unable to verify train page: {u}: {exc}') from exc
+        soup=client.get(u)
+        try: rec,coverage,alt=parse_train(soup,u,d)
+        except Exception as exc:
+            # Log structure only, without reproducing timetable data.
+            print('DIAGNOSTIC',u,flush=True)
+            for table in soup.find_all('table'):
+                rows=[r for r in table.find_all('tr') if r.find_parent('table') is table]
+                print('table',table.get('class'),table.get('id'),'rows',len(rows),flush=True)
+                for row in rows[:4]:
+                    cells=row.find_all(['th','td'],recursive=False)
+                    print('row',[(c.name,c.get('class'),c.get('style'),txt(c) if txt(c) in WEEK else re.sub(r'\d','D',txt(c))[:12],[(e.name,e.get('class'),e.get('style')) for e in c.find_all(True)[:4]]) for c in cells[:8]],flush=True)
+                for row in rows:
+                    cells=row.find_all(['th','td'],recursive=False)
+                    if cells and txt(cells[0])=='新横浜':
+                        print('station structure',[(c.name,c.get('class'),re.sub(r'\d','D',txt(c))) for c in cells],flush=True)
+            print('stylesheets',[a.get('href') for a in soup.select('link[rel=stylesheet]')],flush=True)
+            raise RuntimeError(f'Unable to verify train page: {u}: {exc}') from exc
         records.append(rec); common=coverage if common is None else common & coverage
         queue.update((a,d) for a in alt if (a,d) not in visited)
         if len(visited)%100==0: print(f'Verified {len(visited)} train pages',flush=True)
